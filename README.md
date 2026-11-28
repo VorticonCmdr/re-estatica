@@ -176,3 +176,9 @@ The viewer's skeleton/IK solver predates the reverse-engineering work and is an 
 (`crates/engine`) uses the exact fixed-point port documented in `docs/re/03-skeleton-ik.md`. The music synth
 is a reinterpretation: the original drivers are 16-bit x86 code for specific sound cards.
 
+
+## Licence
+
+The code in this repository is released under the [MIT licence](LICENSE). That covers this project's
+source only. *Ecstatica* itself, its data, artwork, music and name belong to their respective owners; no
+game data is distributed here, and you need your own copy of the original disc.
