@@ -11,7 +11,7 @@ adventure that never got a modern port. It has three parts:
 * **Asset Explorer** (`viewer.html`): a browser tool for looking at every asset on the CD: stills,
   backdrops, actors, animations, cut-scenes, sounds, music, scripts, subtitles and the world map.
 
-**Try it: <https://vorticoncmdr.github.io/re-estatica/>** — runs entirely in your browser. The first
+**Try it: <https://www.decompile.tools/re-estatica/>** — runs entirely in your browser. The first
 time, it asks for your disc image; after that the image is kept in the browser's private storage.
 
 **No game data is included.** You need your own copy of the original CD as an ISO image. Nothing is
