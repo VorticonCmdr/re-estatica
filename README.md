@@ -1,18 +1,102 @@
-# Ecstatica · Asset Explorer
+# re-estatica
 
-A browser-based viewer for every asset on the original *Ecstatica* (Andrew Spencer Studios / Psygnosis, 1994) CD.
-Nothing is extracted or converted ahead of time — the app reads `game/ecstatica.iso` directly and decodes each
-format on the fly.
+A reimplementation of *Ecstatica* (Andrew Spencer Studios / Psygnosis, 1994), the ellipsoid-rendered horror
+adventure that never got a modern port. It has three parts:
+
+* **Play** (`play.html`): the whole game running in the browser. The engine is written in Rust, compiled to
+  WebAssembly, and rebuilt from reverse engineering of the DOS executable. With every option off it renders
+  frames bit-identical to DOS, and it loads real DOS save games.
+* **Enhancements**: sixteen optional improvements (higher resolution, real perspective, lighting, shadows,
+  smooth animation, positional audio, modern controls, bug fixes …), each a switch in the in-game Options.
+* **Asset Explorer** (`viewer.html`): a browser tool for looking at every asset on the CD: stills,
+  backdrops, actors, animations, cut-scenes, sounds, music, scripts, subtitles and the world map.
+
+**No game data is included.** You need your own copy of the original CD as an ISO image. Nothing is
+extracted or converted ahead of time: both pages read the disc image directly and decode it on the fly.
+
+## Quick start
 
 ```bash
 npm install
-npm run dev        # opens http://localhost:5173/viewer.html
+mkdir -p game && cp /path/to/your/ecstatica.iso game/ecstatica.iso
+
+npm run build:wasm   # compile the Rust engine → public/ecstatica.wasm (needs Rust, see below)
+npm run play         # http://localhost:5173/play.html
+npm run dev          # http://localhost:5173/viewer.html   (Asset Explorer)
 ```
 
-The ISO is served from `./game/ecstatica.iso` (dev and `npm run preview`). If it is not there, the page shows a
-drop zone and you can drag any copy of the disc image onto it. The image is never uploaded anywhere.
+Add `-- --host` (e.g. `npx vite --host`) to reach the pages from other devices on your network.
+If `game/ecstatica.iso` is missing, the pages show a drop zone and you can drag a disc image onto it.
+The image never leaves your machine.
 
-## What you can look at
+Building the engine needs a Rust toolchain with the WebAssembly target:
+
+```bash
+rustup target add wasm32-unknown-unknown
+```
+
+The engine crates have no dependencies and use no wasm-bindgen; the web build is a plain
+`extern "C"` module of about 0.9 MB.
+
+## Playing
+
+The game starts with the original intro and title screen. Esc opens the original game menu (new game,
+load, save, options, quit). The gear button opens the Options sheet with the sound, subtitle and language
+settings and all enhancements. Saves are kept in the browser (IndexedDB), in the original `.ecs` format, so
+they can be exported and imported, and original DOS saves load too.
+
+| Action | Numeric keypad (original) | Laptop, right hand | Laptop, left hand |
+| --- | --- | --- | --- |
+| Walk forward / back | 8 / 2 | I / , | W / S |
+| Turn left / right | 4 / 6 | J / L | A / D |
+| Attacks / dodge | 7 / 9 / 5 | U / O / K | Q / E / X |
+| Left / right hand | 1 / 3 | M / . | Z / C |
+| Fight stance | 0 | Space | Space |
+| Sneak / walk / run | F1–F4 / F5–F8 / F9–F12 | 1 / 2 / 3 | 1 / 2 / 3 |
+| Menu / confirm | Esc / Enter | | |
+
+Gamepads work too: left stick or d-pad to move, X / B attacks, A dodge, LT / RT the hands, LB / RB fight
+stance, Start the menu.
+
+## Enhancements
+
+Every enhancement is off by default; with all of them off the game looks, sounds and plays exactly like
+the DOS original. The Options sheet has two presets: **Original (1994)** and **Enhanced** (everything on
+except modern movement). Settings are remembered in the browser.
+
+The original draws its people from ellipsoids, each one a flat disc shaded from a 128×128 lookup table and
+stamped into a pre-rendered 320×200 backdrop with a depth buffer. Most graphics enhancements replace that
+step with a proper per-pixel renderer while keeping the same scene, camera and backdrops.
+
+| Group | Option | Values | What it does |
+| --- | --- | --- | --- |
+| Characters | Render scale | 1×, 2×, 3×, 4× | Draws characters (and the output frame) at a higher internal resolution. |
+| | True perspective | off / on | Real perspective-projected ellipsoids instead of the original weak-perspective discs. |
+| | Smooth shading | off / dither / smooth | Removes the banding of the original 32-step palette ramps. |
+| | Real lighting | off / on | A light direction per location with specular and rim light, instead of the shading baked into the table. |
+| | Soft joints | off / subtle / strong | Blends ellipsoids of one figure smoothly where they meet, instead of hard creases. |
+| | Shadows | off / blob / cast | A soft blob under each figure, or ellipsoid shadows cast onto the backdrop's depth. |
+| | Ambient occlusion | off / on | Darkens the contact areas between body parts. |
+| | Maximum detail | off / on | Draws every part regardless of the original detail-level flags. |
+| Backdrop | Backdrop upscaler | nearest / Scale2x·3x / xBR-style / bilinear | How the 320×200 backgrounds are enlarged at higher render scales. |
+| Animation | Smooth animation | off / on | Renders at the display's refresh rate with poses interpolated between the original 18.2 Hz frames. |
+| | Curved motion | off / on | Spline interpolation between animation keys and no 1/256-turn angle steps. |
+| Audio | Positional audio | off / on | Effects get stereo position and distance falloff relative to the camera. |
+| | Reverb | off / light / full | Reverb that depends on the location. |
+| | Sample smoothing | off / linear / band-limited | Interpolated playback of the 8-bit samples instead of nearest-sample. |
+| Gameplay | Modern movement | off / on | Camera-relative movement; tank controls remain in fight stance. |
+| | Bug fixes | off / on | Fixes for three documented defects of the original (see `crates/engine/BUGFIXES.md`). |
+
+None of the graphics, animation or audio options affect the game logic: a scripted run gives identical game
+state with them on or off. Things to know:
+
+* Light directions per location are estimated, so real lighting and cast shadows look wrong in some views.
+* Smooth animation shows the blend between the previous and current logic frame, which adds about 55 ms of
+  display latency.
+* At 4× with everything on, close-ups cost about 5 ms per frame; 3× is comfortable at 120 Hz.
+* The backdrops exist only at 320×200, so the upscalers can reshape them but cannot add detail.
+
+## Asset Explorer
 
 | Section | Source on disc | Notes |
 | --- | --- | --- |
@@ -31,19 +115,36 @@ drop zone and you can drag any copy of the disc image onto it. The image is neve
 
 Keyboard: `⌘K` search everything · `/` filter · `↑ ↓` browse · `[ ]` switch section · `Space` play · `?` cheat sheet.
 
-## Code map
+## How it is built
 
 ```
-viewer.html            entry page
-src/main.ts            boot (ISO fetch / drop zone), app shell, routing, command palette
-src/lib/iso.ts         ISO-9660 reader
-src/lib/fant.ts        FANT container: 10-byte event streams, scripts, sounds, world tables
-src/lib/game.ts        catalogue over the disc (OFFSETS table → archive chunks)
-src/lib/images.ts      mhwanh stills, RLE/delta view decoder
-src/lib/actor.ts       skeleton building, pose solving (FK + two-bone IK), animation & scene sampling
-src/lib/music.ts       Sound Images sequence parser, Web Audio synth, offline WAV bounce
-src/ui/*               one module per section, plus the three.js rig and shared widgets
+viewer.html, src/main.ts, src/lib/*, src/ui/*   Asset Explorer (TypeScript + three.js)
+play.html, src/play*.ts                         web shell: canvas, input, audio, saves, options
+crates/formats   ecstatica-formats   disc formats: ISO-9660, FANT, views, stills, actors, music
+crates/synth     ecstatica-synth     wavetable music synthesiser for the game's sequences
+crates/engine    ecstatica-engine    the game: world, script VM, AI, combat, renderer, menus, saves, enhancements
+crates/web       ecstatica-web       WebAssembly exports for play.html
+docs/re/         reverse-engineering notes (projection, ellipsoid raster, IK, world, scripts, AI, saves …)
+re/tools/        helper scripts used for the reverse engineering (ISO, FANT, LE unpacker, CDP screenshots)
 ```
+
+The engine has no I/O or platform code; a shell supplies the disc image, input, a timer and an audio
+callback, and gets back a framebuffer and samples. That keeps it portable: the browser shell exists, and
+native shells for macOS, Linux and Windows are planned.
+
+How it was checked against the original:
+
+* The renderer is an integer port of the DOS rasteriser and matches frames dumped from the running game
+  pixel for pixel (64 000 of 64 000).
+* Two real DOS save games load, and their first frames match the original.
+* Timing follows the original: 3 game ticks per BIOS timer tick, one frame per timer tick.
+* `cargo test -p ecstatica-engine --release` runs the suite (exact raster, real saves, a long soak, the
+  enhancements, audio goldens). Tests that need the disc look for `game/ecstatica.iso`.
+* `cargo run -p ecstatica-engine --release --example shot -- …` renders scripted screenshots to PNG.
+
+Still provisional: a handful of details the reverse engineering has not settled yet (marked PROVISIONAL in
+`docs/re/` and the engine source), and the music, which is a reinterpretation for a built-in synth rather than an
+emulation of the original sound-card drivers.
 
 ## Format notes (short version)
 
@@ -62,7 +163,8 @@ src/ui/*               one module per section, plus the three.js rig and shared 
 * **Views** – two run-length/delta packed planes (colour bytes, depth words stored `>> 2`). View *n* belongs
   to camera *n* of the world table, and the sector records name the camera that covers each patch of ground.
 
-Things that are inferred rather than verified against the executable: the IK bend plane,
-music tempo scale and the synth voices (the real music drivers are 16-bit x86 code for specific sound cards).
+The viewer's skeleton/IK solver predates the reverse-engineering work and is an approximation; the engine
+(`crates/engine`) uses the exact fixed-point port documented in `docs/re/03-skeleton-ik.md`. The music synth
+is a reinterpretation: the original drivers are 16-bit x86 code for specific sound cards.
 
 Format groundwork that helped: Fabian Hachenberg's `pyecstaticalib` notes on the FANT container and view packing.
