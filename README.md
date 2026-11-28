@@ -143,7 +143,7 @@ How it was checked against the original:
 * `cargo run -p ecstatica-engine --release --example shot -- …` renders scripted screenshots to PNG.
 
 Still provisional: a handful of details the reverse engineering has not settled yet (marked PROVISIONAL in
-`docs/re/` and the engine source), and the music, which is a reinterpretation for a built-in synth rather than an
+the engine source), and the music, which is a reinterpretation for a built-in synth rather than an
 emulation of the original sound-card drivers.
 
 ## Format notes (short version)
@@ -167,4 +167,3 @@ The viewer's skeleton/IK solver predates the reverse-engineering work and is an 
 (`crates/engine`) uses the exact fixed-point port documented in `docs/re/03-skeleton-ik.md`. The music synth
 is a reinterpretation: the original drivers are 16-bit x86 code for specific sound cards.
 
-Format groundwork that helped: Fabian Hachenberg's `pyecstaticalib` notes on the FANT container and view packing.
