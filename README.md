@@ -98,6 +98,8 @@ state with them on or off. Things to know:
 
 ## Asset Explorer
 
+![Asset Explorer showing the heroine's ellipsoid model with its skeleton](docs/img/asset-explorer-actor.png)
+
 | Section | Source on disc | Notes |
 | --- | --- | --- |
 | Images | `GRAPHICS/*.RAW`, `TITLE_S.RAW` | “mhwanh” 8-bit stills with their own palette |
