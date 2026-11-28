@@ -1,0 +1,39 @@
+# Original game files (copyrighted, not redistributable)
+/game/
+*.iso
+*.ecs
+
+# Reverse-engineering scratch: extracted disc, unpacked exe, dumps, shots
+/re/work/
+
+# Node / Vite
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Rust
+target/
+
+# Generated wasm
+/public/ecstatica.wasm
+/public/ecstatica.wasm.tmp
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Logs and local env
+*.log
+.env
+.env.*
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc

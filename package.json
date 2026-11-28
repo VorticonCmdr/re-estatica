@@ -1,0 +1,22 @@
+{
+  "name": "ecstatica-asset-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open /viewer.html",
+    "play": "vite --open /play.html",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --open /viewer.html",
+    "typecheck": "tsc --noEmit",
+    "build:wasm": "cargo build -p ecstatica-web --target wasm32-unknown-unknown --release && node -e \"const f=require('fs');f.mkdirSync('public',{recursive:true});f.copyFileSync('target/wasm32-unknown-unknown/release/ecstatica_web.wasm','public/ecstatica.wasm')\""
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.0"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

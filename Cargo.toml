@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/formats", "crates/synth", "crates/engine", "crates/web"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

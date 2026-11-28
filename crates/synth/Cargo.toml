@@ -1,0 +1,11 @@
+[package]
+name = "ecstatica-synth"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+ecstatica-formats = { path = "../formats" }
+
+[[example]]
+name = "wasm_bench"
+crate-type = ["cdylib"]

@@ -1,0 +1,8 @@
+[package]
+name = "ecstatica-engine"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+ecstatica-formats = { path = "../formats" }
+ecstatica-synth = { path = "../synth" }
