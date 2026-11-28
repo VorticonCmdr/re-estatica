@@ -10,7 +10,7 @@ import {
   blockedBy, loadValues, saveValues, clampValue,
 } from './play-enhance.ts';
 
-const ISO_URL = '/game/ecstatica.iso';
+import { CACHED_LABEL, ISO_URL, cachedIso, forgetIso, rememberIso } from './iso-cache.ts';
 const WASM_URL = `${import.meta.env.BASE_URL}ecstatica.wasm`;
 const root = document.getElementById('app')!;
 /** The original screen: pointer coordinates are always in this space, whatever the render scale. */
@@ -72,14 +72,16 @@ async function boot() {
     if (b) b.style.width = total ? `${Math.min(100, (loaded / total) * 100)}%` : '60%';
     if (s) s.textContent = `${fmtBytes(loaded)}${total ? ' / ' + fmtBytes(total) : ''}`;
   };
-  const start = async (stream: ReadableStream<Uint8Array>, total: number, label: string) => {
+  const start: Start = async (stream, total, label, keep) => {
     try {
       const t0 = performance.now();
       await engine.boot(stream, total, progress(total));
       console.info(`[ecstatica] booted ${label} in ${(performance.now() - t0).toFixed(0)} ms`);
       new Player(engine, label, saves);
+      if (keep) void rememberIso(keep);
     } catch (err) {
       if (err instanceof EngineCrash) return crashScreen(card, err);
+      if (label === CACHED_LABEL) await forgetIso();
       dropZone(card, start, String((err as Error).message ?? err));
     }
   };
@@ -90,11 +92,13 @@ async function boot() {
     res = await fetch(ISO_URL);
     if (!res.ok || !res.body || (res.headers.get('Content-Type') ?? '').includes('text/html')) res = undefined;
   } catch { res = undefined; }
-  if (res) void start(res.body!, Number(res.headers.get('Content-Length')) || 0, 'game/ecstatica.iso');
+  if (res) return void start(res.body!, Number(res.headers.get('Content-Length')) || 0, 'game/ecstatica.iso');
+  const kept = await cachedIso();
+  if (kept) void start(kept.stream() as ReadableStream<Uint8Array>, kept.size, CACHED_LABEL);
   else dropZone(card, start);
 }
 
-type Start = (stream: ReadableStream<Uint8Array>, total: number, label: string) => Promise<void>;
+type Start = (stream: ReadableStream<Uint8Array>, total: number, label: string, keep?: Blob) => Promise<void>;
 function dropZone(card: HTMLElement, start: Start, error?: string) {
   const input = h('input', { type: 'file', accept: '.iso,.bin,.img', style: 'display:none' }) as HTMLInputElement;
   const load = (f?: File | null) => {
@@ -103,12 +107,13 @@ function dropZone(card: HTMLElement, start: Start, error?: string) {
     const bar = h('i'), small = h('small', null, f.name);
     card.insertBefore(h('div', { class: 'progress' }, bar), card.querySelector('.boot-back'));
     card.insertBefore(small, card.querySelector('.boot-back'));
-    void start(f.stream() as ReadableStream<Uint8Array>, f.size, f.name);
+    void start(f.stream() as ReadableStream<Uint8Array>, f.size, f.name, f);
   };
   input.onchange = () => load(input.files?.[0]);
   const zone = h('div', { class: 'drop' },
     h('b', null, 'Drop your Ecstatica CD image here'),
-    h('span', null, 'Nothing is uploaded — the game runs locally. Or place it at '), h('code', null, 'game/ecstatica.iso'), h('span', null, ' and reload.'),
+    h('span', null, 'You need your own copy of the 1994 CD as an ISO file. Nothing is uploaded — the game runs locally, and the image is kept in this browser for next time.'),
+    import.meta.env.DEV ? h('span', null, ' Or place it at ', h('code', null, 'game/ecstatica.iso'), ' and reload.') : null,
     h('div', null, button('Choose ISO…', 'files', () => input.click(), { cls: 'primary' })), input,
     error ? h('div', { class: 'err' }, error) : null);
   zone.ondragover = e => { e.preventDefault(); zone.classList.add('over'); };

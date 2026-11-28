@@ -11,6 +11,9 @@ adventure that never got a modern port. It has three parts:
 * **Asset Explorer** (`viewer.html`): a browser tool for looking at every asset on the CD: stills,
   backdrops, actors, animations, cut-scenes, sounds, music, scripts, subtitles and the world map.
 
+**Try it: <https://vorticoncmdr.github.io/re-estatica/>** — runs entirely in your browser. The first
+time, it asks for your disc image; after that the image is kept in the browser's private storage.
+
 **No game data is included.** You need your own copy of the original CD as an ISO image. Nothing is
 extracted or converted ahead of time: both pages read the disc image directly and decode it on the fly.
 
@@ -27,7 +30,11 @@ npm run dev          # http://localhost:5173/viewer.html   (Asset Explorer)
 
 Add `-- --host` (e.g. `npx vite --host`) to reach the pages from other devices on your network.
 If `game/ecstatica.iso` is missing, the pages show a drop zone and you can drag a disc image onto it.
-The image never leaves your machine.
+The image never leaves your machine; it is kept in the browser's private storage (OPFS) so you only choose
+it once.
+
+`npm run build` writes a static site to `dist/` that works under any path. Every push to `main` is built
+and published to GitHub Pages by `.github/workflows/pages.yml`.
 
 Building the engine needs a Rust toolchain with the WebAssembly target:
 

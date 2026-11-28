@@ -1017,8 +1017,9 @@ mod tests {
         assert!((74..246).all(|x| px(&c, x, 44) == C_LIGHT));
         assert!((45..55).all(|y| px(&c, 245, y) == C_DARK));
         assert!((75..246).all(|x| px(&c, x, 55) == C_DARK));
-        // text at (109, 46): 'S' top row ".####." → (110, 46)
-        assert_eq!(px(&c, 110, 46), C_TEXT);
-        assert_eq!(px(&c, 109, 46), C_BODY);
+        // text at (109, 46): the stand-in glyph is a block in columns 1–4, rows 1–6 → (110, 47)
+        assert_eq!(px(&c, 110, 47), C_TEXT);
+        assert_eq!(px(&c, 109, 47), C_BODY);
+        assert_eq!(px(&c, 110, 46), C_BODY);
     }
 }

@@ -4,7 +4,7 @@
 //!   x = (320 − 6·len − 2)/2, an opaque box: column x and the last column background, 6 columns
 //!   per character, row 10n background, glyph rows 10n+1 … 10n+8, row 10n+9 background. Colour c
 //!   (the speaker's THING_FLAGS c, 6 without one): c odd → fg 16c+8, bg 16(c−1)+2; c even →
-//!   fg 16c+15, bg 16c. Font: the executable's 115 glyphs of 6×8 (VA 0x45db8, `font6x8.txt`).
+//!   fg 16c+15, bg 16c. Font: the executable's 115 glyphs of 6×8 (VA 0x45db8, read from the disc's EXE).
 //!   Lines are erased by ClearSubtitles, a view load, NewGame, or 140 BIOS ticks after the last
 //!   Subtitle.
 //! * `PutGraphic x y "name"`: `GRAPHICS/NAME.RAW`, left/top = (x − w/2, y − h/2), 0xff
@@ -16,7 +16,9 @@ pub const ROW_H: i32 = 10;
 /// BIOS ticks after the last Subtitle when all lines are erased (0x16b48).
 pub const SUBTITLE_TICKS: u64 = 140;
 
-const FONT_TXT: &str = include_str!("font6x8.txt");
+/// Glyphs in the executable's font table.
+pub const GLYPHS: usize = 115;
+const GLYPH_BYTES: usize = 48;
 
 /// The 115 glyphs, 8 rows of 6 bits each (bit 5 = leftmost column).
 pub struct Font {
@@ -30,30 +32,53 @@ impl Default for Font {
 }
 
 impl Font {
+    /// Stand-in used when the disc has no executable (and by tests without a disc): every
+    /// printable glyph is a plain 4×6 block. The real font is never shipped with the engine; it is
+    /// read from the user's disc by [`Font::from_exe`].
     pub fn new() -> Font {
-        let mut glyphs: Vec<[u8; 8]> = Vec::new();
-        let mut cur: Option<([u8; 8], usize)> = None;
-        for line in FONT_TXT.lines() {
-            if line.starts_with("glyph") {
-                if let Some((g, _)) = cur.take() {
-                    glyphs.push(g);
-                }
-                cur = Some(([0; 8], 0));
-            } else if let Some((g, row)) = cur.as_mut() {
-                if *row < 8 && line.len() >= 6 && line.bytes().all(|b| b == b'#' || b == b'.') {
-                    for (k, ch) in line.bytes().take(6).enumerate() {
-                        if ch == b'#' {
-                            g[*row] |= 0x20 >> k;
-                        }
-                    }
-                    *row += 1;
-                }
-            }
-        }
-        if let Some((g, _)) = cur {
-            glyphs.push(g);
+        let mut glyphs = vec![[0u8; 8]; GLYPHS];
+        for g in glyphs.iter_mut().skip(1) {
+            *g = [0, 0x1e, 0x1e, 0x1e, 0x1e, 0x1e, 0x1e, 0];
         }
         Font { glyphs }
+    }
+
+    /// Reads the font from the game executable (`ECST8MEG.EXE` / `ECST4MEG.EXE`): 115 glyphs
+    /// stored as ASCII art, 48 bytes each (8 rows × 6 columns, `#` = foreground, ` ` or `.` =
+    /// background), at VA 0x45db8. The table is the only run of 115·48 such bytes in the file,
+    /// with zero bytes on both sides, so it is found by scanning rather than by a fixed offset.
+    pub fn from_exe(exe: &[u8]) -> Option<Font> {
+        let need = GLYPHS * GLYPH_BYTES;
+        let is_art = |b: u8| b == b' ' || b == b'#' || b == b'.';
+        let mut i = 0;
+        while i < exe.len() {
+            if !is_art(exe[i]) {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < exe.len() && is_art(exe[i]) {
+                i += 1;
+            }
+            if i - start == need {
+                let glyphs = exe[start..i]
+                    .chunks_exact(GLYPH_BYTES)
+                    .map(|g| {
+                        let mut rows = [0u8; 8];
+                        for (r, row) in g.chunks_exact(6).enumerate() {
+                            for (k, &ch) in row.iter().enumerate() {
+                                if ch == b'#' {
+                                    rows[r] |= 0x20 >> k;
+                                }
+                            }
+                        }
+                        rows
+                    })
+                    .collect();
+                return Some(Font { glyphs });
+            }
+        }
+        None
     }
 
     pub fn len(&self) -> usize {
@@ -209,16 +234,43 @@ impl Overlay {
 mod tests {
     use super::*;
     #[test]
-    fn font_loads_115_glyphs() {
+    fn stand_in_font_has_115_glyphs() {
         let f = Font::new();
         assert_eq!(f.len(), 115);
         assert_eq!(f.glyph(' '), [0; 8]);
         assert_ne!(f.glyph('A'), [0; 8]);
         assert_eq!(Font::index('é'), 0x69);
-        // rows whose first pixel is set (here the top of 'W' and 'S') are glyph rows, not comments
+        assert_eq!(Font::index('\u{263a}'), 0x66);
+    }
+    #[test]
+    fn font_is_found_in_an_executable_image() {
+        // a 115×48 run of art bytes between zero bytes, as in the real file
+        let mut exe = vec![0u8; 100];
+        exe.extend_from_slice(b"  ##.. "); // a shorter run is not the font
+        exe.extend_from_slice(&[0; 9]);
+        let mut art = vec![b' '; GLYPHS * 48];
+        art[48 + 6] = b'#'; // glyph 1, row 1, leftmost column
+        art[48 + 11] = b'#'; // glyph 1, row 1, rightmost column
+        art[2 * 48] = b'.'; // '.' is background
+        exe.extend_from_slice(&art);
+        exe.extend_from_slice(&[0; 50]);
+        let f = Font::from_exe(&exe).expect("font found");
+        assert_eq!(f.len(), 115);
+        assert_eq!(f.glyph('!')[1], 0b100001);
+        assert_eq!(f.glyph('"'), [0; 8]);
+        assert!(Font::from_exe(&[0u8; 4096]).is_none());
+    }
+    #[test]
+    fn real_font_loads_from_the_disc() {
+        // skipped without game/ecstatica.iso
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../game/ecstatica.iso");
+        let Ok(iso) = std::fs::read(path) else { return };
+        let g = crate::Game::new(iso).expect("game");
+        let f = &g.font;
+        assert_eq!(f.len(), 115);
+        assert_eq!(f.glyph(' '), [0; 8]);
         assert_eq!(f.glyph('S')[1], 0b100000);
         assert_eq!(f.glyph('W')[0], 0b100010);
-        assert_eq!(Font::index('\u{263a}'), 0x66);
     }
     #[test]
     fn layout_matches_the_documented_box() {

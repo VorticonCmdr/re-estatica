@@ -3,8 +3,8 @@ import { Game, fetchBytes } from './lib/game.ts';
 import { h, clear, icon, icons, fmtBytes, button } from './ui/dom.ts';
 import type { Ctx, Item, Section } from './ui/types.ts';
 import { sections } from './ui/sections.ts';
+import { CACHED_LABEL, ISO_URL, cachedIso, forgetIso, rememberIso } from './iso-cache.ts';
 
-const ISO_URL = '/game/ecstatica.iso';
 const root = document.getElementById('app')!;
 
 // ───────────────────────────── boot ─────────────────────────────
@@ -19,13 +19,15 @@ async function boot() {
   const screen = h('div', { class: 'boot' }, card);
   clear(root); root.appendChild(screen);
 
-  const start = (bytes: Uint8Array, label: string) => {
+  const start = (bytes: Uint8Array, label: string, keep = false) => {
     try {
       const t0 = performance.now();
       const game = new Game(bytes);
       console.info(`[ecstatica] parsed ${label} in ${(performance.now() - t0).toFixed(0)} ms`);
       new App(game, label);
+      if (keep) void rememberIso(bytes);
     } catch (err) {
+      if (label === CACHED_LABEL) void forgetIso();
       dropZone(card, start, String((err as Error).message ?? err));
     }
   };
@@ -37,17 +39,20 @@ async function boot() {
     });
     start(bytes, 'game/ecstatica.iso');
   } catch {
-    dropZone(card, start);
+    const kept = await cachedIso();
+    if (kept) start(new Uint8Array(await kept.arrayBuffer()), CACHED_LABEL);
+    else dropZone(card, start);
   }
 }
 
-function dropZone(card: HTMLElement, start: (b: Uint8Array, label: string) => void, error?: string) {
+function dropZone(card: HTMLElement, start: (b: Uint8Array, label: string, keep?: boolean) => void, error?: string) {
   const input = h('input', { type: 'file', accept: '.iso,.bin,.img', style: 'display:none' }) as HTMLInputElement;
-  const load = async (f?: File | null) => { if (f) start(new Uint8Array(await f.arrayBuffer()), f.name); };
+  const load = async (f?: File | null) => { if (f) start(new Uint8Array(await f.arrayBuffer()), f.name, true); };
   input.onchange = () => load(input.files?.[0]);
   const zone = h('div', { class: 'drop' },
     h('b', null, 'Drop your Ecstatica CD image here'),
-    h('span', null, 'Nothing is uploaded — the ISO is parsed locally. Or place it at '), h('code', null, 'game/ecstatica.iso'), h('span', null, ' and reload.'),
+    h('span', null, 'You need your own copy of the 1994 CD as an ISO file. Nothing is uploaded — it is parsed locally, and kept in this browser for next time.'),
+    import.meta.env.DEV ? h('span', null, ' Or place it at ', h('code', null, 'game/ecstatica.iso'), ' and reload.') : null,
     h('div', null, button('Choose ISO…', 'files', () => input.click(), { cls: 'primary' })), input,
     error ? h('div', { class: 'err' }, error) : null);
   zone.ondragover = e => { e.preventDefault(); zone.classList.add('over'); };

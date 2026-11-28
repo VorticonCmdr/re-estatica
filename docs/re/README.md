@@ -29,7 +29,7 @@ handlers, INTERACT 0 strike / 1 pick up / 2 drop / 3 attach / 4 code / 5 sound, 
 15–50, regen +5 per 100 BIOS ticks, death → ending by camera → End scene + ForceEscapeKey menu); 10 front end and
 save format; corrections: KP4 decreases yaw, 41/60-tick walks are the run/walk repertoires (F-key mode codes),
 RepeatScene's +0x96 bit is "in playing list", THING_CODE a/b = gethit/hit. Event types never used by the data are
-listed in 07. New tools: re/tools/livemem.py, re/tools/vramshot.py, re/work/q (query crate), font re/work/font6x8.txt.
+listed in 07. New tools: re/tools/livemem.py, re/tools/vramshot.py, re/work/q (query crate), font dump (kept out of the repository; the engine reads the font from the disc).
 Still open: exact requester (dialog) rendering/geometry, sound mixing/volume details beyond INTERACT 5, the
 editor-only DrawScene path, a live pick-up of a weapon (objects only appear through scenes; attachment itself verified).
 

@@ -296,6 +296,11 @@ impl Game {
             })
             .collect();
         cam_list.sort_unstable();
+        // the 6×8 text font lives in the game executable on the disc (never shipped with the engine)
+        let font = ["ECST8MEG.EXE", "ECST4MEG.EXE"]
+            .iter()
+            .find_map(|n| assets.disc.iso.file(n).and_then(crate::text::Font::from_exe))
+            .unwrap_or_default();
         Ok(Game {
             enhance: Default::default(),
             frame: vec![0xff00_0000; PIXELS],
@@ -336,7 +341,7 @@ impl Game {
             key_latch: 0,
             view_pending: false,
             overlay: Overlay::default(),
-            font: crate::text::Font::new(),
+            font,
             graphics: BTreeMap::new(),
             unhandled_events: BTreeMap::new(),
             unhandled_interacts: BTreeMap::new(),

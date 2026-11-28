@@ -86,11 +86,13 @@ function engineWasm(): Plugin {
 }
 
 export default defineConfig({
+  base: './', // relative URLs, so the build works under any path (GitHub Pages serves /re-estatica/)
   plugins: [gameFiles(), engineWasm()],
   build: {
     target: 'es2022',
     rollupOptions: {
       input: {
+        index: resolve(__dirname, 'index.html'),
         viewer: resolve(__dirname, 'viewer.html'),
         play: resolve(__dirname, 'play.html'),
       },
